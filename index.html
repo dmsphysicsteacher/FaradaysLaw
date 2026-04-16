@@ -2,135 +2,229 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <title>전자기 유도 시뮬레이션 - 최종 완성본</title>
+    <title>승쌤물리:전자기 유도</title>
     <style>
-        body { font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column; align-items: center; background-color: #f0f4f8; padding: 20px; margin: 0; }
-        .main-layout { display: flex; gap: 20px; align-items: flex-start; justify-content: center; }
+        /* 화면 전체를 꽉 채우고 스크롤바 방지 */
+        body { 
+            font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column; 
+            align-items: center; justify-content: center; min-height: 100vh; 
+            background-color: #f0f4f8; padding: 10px; margin: 0; box-sizing: border-box; 
+        }
         
-        #canvas-container { 
-            position: relative; width: 600px; height: 450px; background: #fff; 
-            border-radius: 15px; box-shadow: 0 8px 20px rgba(0,0,0,0.1); overflow: hidden; border: 1px solid #ddd;
+        /* 전체 컨텐츠 래퍼 */
+        .app-container {
+            display: flex; flex-direction: column; gap: 15px; width: 100%; max-width: 1100px;
         }
 
-        /* [레이어 1] 최하단: 전구 연결 전선 */
-        .wire-bg { position: absolute; background-color: #333; z-index: 1; border-radius: 2px; }
-        :root { --wire-top: 56px; }
-        .wire-left-v { width: 4px; height: 244px; left: 200px; top: var(--wire-top); }
-        .wire-left-h { height: 4px; width: 104px; left: 200px; top: var(--wire-top); }
-        .wire-right-v { width: 4px; height: 244px; left: 396px; top: var(--wire-top); }
-        .wire-right-h { height: 4px; width: 100px; left: 300px; top: var(--wire-top); }
+        /* 상단 시뮬레이션 + 그래프 가로 배치 (줄바꿈 없음) */
+        .top-section { 
+            display: flex; flex-direction: row; gap: 15px; align-items: stretch; justify-content: center; 
+        }
+        
+        #canvas-container { 
+            position: relative; width: 600px; height: 380px; 
+            background: #fff; border-radius: 15px; box-shadow: 0 8px 20px rgba(0,0,0,0.1); 
+            overflow: hidden; border: 1px solid #ddd; flex-shrink: 0;
+        }
 
-        /* [레이어 2] 코일 뒷부분 (원기둥보다 뒤) */
-        #coil-back-container {
-            position: absolute; left: 200px; top: 300px; width: 200px; height: 150px;
+        /* 핵심 Y좌표 변수 */
+        :root {
+            --coil-y: 260px;
+            --socket-y: 72px;
+        }
+
+        /* [레이어 1] 왼쪽 전선 (원기둥 뒤) */
+        .wire-left-v, .wire-left-h { position: absolute; background-color: #333; z-index: 1; border-radius: 2px; }
+        .wire-left-v { width: 4px; left: 200px; top: var(--socket-y); height: calc(var(--coil-y) - var(--socket-y)); }
+        .wire-left-h { height: 4px; left: 200px; top: var(--socket-y); width: 82px; }
+
+        /* [레이어 5] 오른쪽 전선 (원기둥 앞) */
+        .wire-right-v, .wire-right-h { position: absolute; background-color: #333; z-index: 5; border-radius: 2px; }
+        .wire-right-v { width: 4px; left: 396px; top: var(--socket-y); height: calc(var(--coil-y) - var(--socket-y)); }
+        .wire-right-h { height: 4px; left: 318px; top: var(--socket-y); width: 82px; }
+
+        /* [레이어 2] 코일 뒷부분 */
+        #coil-back {
+            position: absolute; left: 200px; top: var(--coil-y); width: 200px; height: 150px;
             transform: translateY(-50%); display: flex; align-items: center; justify-content: center;
             z-index: 2; gap: 6px; pointer-events: none;
         }
 
         /* [레이어 3] 반투명 원기둥 블록 */
-        .glass-block { 
-            position: absolute; left: 200px; top: 300px; width: 200px;
+        #glass-barrel { 
+            position: absolute; left: 200px; top: var(--coil-y); width: 200px;
             transform: translateY(-50%); background: rgba(180, 210, 240, 0.5); 
             border: 2px solid rgba(100, 150, 200, 0.4); border-radius: 4px; z-index: 3; 
             transition: height 0.2s; pointer-events: none;
         }
 
-        /* [레이어 4] 자석 (원기둥 앞) */
+        /* [레이어 4] 자석 */
         #magnet { 
-            position: absolute; left: -150px; top: 300px; 
+            position: absolute; left: -150px; top: var(--coil-y); 
             background: linear-gradient(to right, #ff4d4d 50%, #4d79ff 50%); 
             color: white; display: flex; align-items: center; justify-content: space-around; 
             font-weight: bold; border-radius: 4px; z-index: 4;
             box-shadow: 0 4px 10px rgba(0,0,0,0.3); transform: translateY(-50%);
         }
 
-        /* [레이어 5] 최상단: 코일 앞부분 */
-        #coil-front-container {
-            position: absolute; left: 200px; top: 300px; width: 200px; height: 150px;
+        /* [레이어 5] 코일 앞부분 */
+        #coil-front {
+            position: absolute; left: 200px; top: var(--coil-y); width: 200px; height: 150px;
             transform: translateY(-50%); display: flex; align-items: center; justify-content: center;
             z-index: 5; gap: 6px; pointer-events: none;
         }
 
-        /* 공통 코일 루프 스타일 */
-        .copper-loop { 
-            width: 12px; border: 4.5px solid #b87333; box-sizing: border-box; 
-            border-radius: 2px; transition: height 0.2s;
-        }
+        .copper-loop { width: 12px; border: 4.5px solid #b87333; box-sizing: border-box; border-radius: 2px; transition: height 0.2s; }
         .back-half { clip-path: inset(0 50% 0 0); opacity: 0.8; }
         .front-half { clip-path: inset(0 0 0 50%); }
 
-        /* 전구 및 데이터 패널 */
-        #bulb-system { position: absolute; left: 300px; top: 40px; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 15px; z-index: 10; }
-        #bulb { width: 50px; height: 50px; background-color: #444; border-radius: 50%; border: 2px solid #333; }
-        .data-panel { width: 150px; display: flex; flex-direction: column; gap: 10px; background: #f8f9fa; padding: 15px; border-radius: 10px; border: 1px solid #eee; }
-        .data-val { font-family: monospace; font-size: 1.15em; font-weight: bold; text-align: center; display: block; }
+        /* [레이어 10] 전구 시스템 */
+        #bulb-system { 
+            position: absolute; left: 300px; top: 0; width: 150px; height: 150px;
+            transform: translateX(-50%); z-index: 10; pointer-events: none;
+        }
+        
+        #bulb { 
+            position: absolute; left: 50%; top: 15px; transform: translateX(-50%);
+            width: 50px; height: 50px; background-color: #444; border-radius: 50%; 
+            border: 2px solid #333; z-index: 12;
+            transition: background-color 0.1s, box-shadow 0.1s;
+        }
+        
+        #bulb-base { 
+            position: absolute; left: 50%; top: 62px; transform: translateX(-50%);
+            width: 36px; height: 20px; background: #999; border-radius: 2px; 
+            border: 1px solid #777; z-index: 11;
+        }
+        
+        .brightness-label {
+            position: absolute; left: 50%; top: 95px; transform: translateX(-50%);
+            width: 100px; text-align: center; font-weight: bold; 
+            background: white; padding: 5px; border-radius: 4px; border: 1px solid #ddd;
+            pointer-events: auto;
+        }
 
-        /* 컨트롤러 */
-        .controls { background: #fff; padding: 20px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); width: 1050px; margin-top: 20px; display: flex; flex-direction: column; gap: 15px; }
-        .control-row { display: flex; justify-content: space-between; align-items: center; width: 100%; }
-        .slider-group { display: flex; align-items: center; gap: 8px; flex: 1; }
-        .slider-label { width: 85px; font-weight: bold; font-size: 0.8em; }
-        input[type=range] { flex-grow: 1; cursor: pointer; }
+        .flow-arrow {
+            position: absolute; font-size: 22px; color: #ff3333; font-weight: bold;
+            z-index: 20; transform: translate(-50%, -50%); display: none;
+            text-shadow: 0 0 5px rgba(255, 255, 255, 0.8);
+        }
+
+        /* 그래프 패널 */
+        #graph-outer { 
+            display: flex; gap: 15px; background: white; padding: 15px; border-radius: 15px; 
+            border: 1px solid #ddd; box-shadow: 0 8px 20px rgba(0,0,0,0.1); flex-shrink: 0; align-items: center;
+        }
+        .data-panel { width: 140px; display: flex; flex-direction: column; gap: 10px; background: #f8f9fa; padding: 15px; border-radius: 10px; border: 1px solid #eee; justify-content: center; }
+        .data-val { font-family: monospace; font-size: 1.15em; font-weight: bold; text-align: center; display: block; }
+        
+        /* -------------------------------------------
+           하단 조작 패널 (슬라이더 좌측 2x2, 버튼 우측 배치)
+           ------------------------------------------- */
+        .controls-panel { 
+            background: #fff; padding: 20px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); 
+            display: flex; justify-content: space-between; align-items: stretch; border: 1px solid #ddd;
+        }
+        
+        /* 슬라이더 영역 2x2 그리드 */
+        .sliders-grid {
+            display: grid; grid-template-columns: 1fr 1fr; row-gap: 20px; column-gap: 30px; 
+            flex-grow: 1; padding-right: 30px; border-right: 1px solid #eee;
+        }
+        
+        .slider-group { display: flex; align-items: center; gap: 10px; }
+        .slider-label { font-weight: bold; font-size: 0.85em; line-height: 1.2; width: 120px; flex-shrink: 0; }
+        .slider-num { width: 30px; font-weight: bold; font-family: monospace; text-align: center; color: #333; flex-shrink: 0; }
+        input[type=range] { flex-grow: 1; cursor: pointer; min-width: 60px; }
+
+        /* 버튼 그룹 우측 정렬 */
+        .buttons-group {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-left: 30px; 
+            align-content: center; width: 280px; flex-shrink: 0;
+        }
+        
+        button { padding: 12px 10px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 0.9em; }
     </style>
 </head>
 <body>
 
-    <h2 style="color: #2c3e50; margin-bottom: 20px;">전자기 유도 시뮬레이션 (레이어 구조 정밀화)</h2>
+    <div class="app-container">
+        <h2 style="color: #2c3e50; margin: 0 0 5px 0; text-align: center;">전자기 유도 시뮬레이션</h2>
 
-    <div class="main-layout">
-        <div id="canvas-container">
-            <div class="wire-bg wire-left-v"></div><div class="wire-bg wire-left-h"></div>
-            <div class="wire-bg wire-right-v"></div><div class="wire-bg wire-right-h"></div>
-            
-            <div id="bulb-system">
-                <div style="display:flex; flex-direction:column; align-items:center;">
+        <div class="top-section">
+            <div id="canvas-container">
+                <div class="wire-left-v"></div><div class="wire-left-h"></div>
+                <div class="wire-right-v"></div><div class="wire-right-h"></div>
+                
+                <div id="arr-top-left" class="flow-arrow" style="left: 245px; top: 72px;"></div>
+                <div id="arr-top-right" class="flow-arrow" style="left: 355px; top: 72px;"></div>
+                <div id="arr-mid-left" class="flow-arrow" style="left: 200px; top: 160px;"></div>
+                <div id="arr-mid-right" class="flow-arrow" style="left: 398px; top: 160px;"></div>
+
+                <div id="bulb-system">
                     <div id="bulb"></div>
-                    <div style="width:36px; height:18px; background:#888; border-radius:2px;"></div>
+                    <div id="bulb-base"></div>
+                    <div class="brightness-label">밝기: <span id="bright-text">0</span>%</div>
                 </div>
-                <div style="width:100px; text-align:center; font-weight:bold; background:white; padding:5px; border-radius:4px; border:1px solid #ddd;">밝기: <span id="bright-text">0</span>%</div>
+
+                <div id="coil-back"></div>
+                <div id="glass-barrel"></div>
+                <div id="magnet"><span>N</span><span>S</span></div>
+                <div id="coil-front"></div>
             </div>
 
-            <div id="coil-back-container"></div>
-
-            <div id="glass-barrel" class="glass-block"></div>
-
-            <div id="magnet"><span>N</span><span>S</span></div>
-
-            <div id="coil-front-container"></div>
-        </div>
-
-        <div id="graph-outer" style="display:flex; gap:15px; background:white; padding:20px; border-radius:15px; border:1px solid #ddd; box-shadow: 0 8px 20px rgba(0,0,0,0.1);">
-            <div style="position:relative;">
-                <canvas id="graphCanvas" width="250" height="350"></canvas>
-            </div>
-            <div class="data-panel">
-                <div style="text-align:center; background:#eef6ff; padding:5px; border-radius:6px;">
-                    <span style="font-size:0.7em; font-weight:bold; color:#007bff;">현재 전류</span>
-                    <span id="current-text" class="data-val" style="color:#007bff;">0.00</span>
+            <div id="graph-outer">
+                <div style="position:relative;">
+                    <canvas id="graphCanvas" width="250" height="350"></canvas>
                 </div>
-                <div style="text-align:center;">
-                    <span style="font-size:0.7em; font-weight:bold; color:#666;">최댓값 (Max)</span>
-                    <span id="max-val" class="data-val" style="color:#e74c3c;">+0.00</span>
-                </div>
-                <div style="text-align:center;">
-                    <span style="font-size:0.7em; font-weight:bold; color:#666;">최솟값 (Min)</span>
-                    <span id="min-val" class="data-val" style="color:#3498db;">-0.00</span>
+                <div class="data-panel">
+                    <div style="text-align:center; background:#eef6ff; padding:8px; border-radius:6px;">
+                        <span style="font-size:0.75em; font-weight:bold; color:#007bff;">현재 전류</span>
+                        <span id="current-text" class="data-val" style="color:#007bff; margin-top:3px;">0.00</span>
+                    </div>
+                    <hr style="border:0; border-top:1px solid #ddd; margin: 5px 0;">
+                    <div style="text-align:center;">
+                        <span style="font-size:0.8em; font-weight:bold; color:#666;">최댓값</span>
+                        <span id="max-val" class="data-val" style="color:#e74c3c; margin-top:2px;">+0.00</span>
+                    </div>
+                    <div style="text-align:center;">
+                        <span style="font-size:0.8em; font-weight:bold; color:#666;">최솟값</span>
+                        <span id="min-val" class="data-val" style="color:#3498db; margin-top:2px;">-0.00</span>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
 
-    <div class="controls">
-        <div class="control-row">
-            <div class="slider-group"><span class="slider-label">자석 속력</span><input type="range" id="speedRange" min="2" max="20" value="10"></div>
-            <div class="slider-group"><span class="slider-label" style="color:#e74c3c;">자석 세기</span><input type="range" id="strengthRange" min="1" max="10" value="10"></div>
-            <div class="slider-group"><span class="slider-label" style="color:#b87333;">코일 감은 수</span><input type="range" id="turnRange" min="1" max="10" value="5"></div>
-            <div class="slider-group"><span class="slider-label" style="color:#28a745;">코일 단면적</span><input type="range" id="areaRange" min="1" max="10" value="5"></div>
-        </div>
-        <div class="control-row" style="justify-content:center; gap:20px;">
-            <button id="startBtn" style="background:#28a745; color:white; padding:10px 20px; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">운동 시작</button>
-            <button id="pauseBtn" style="background:#dc3545; color:white; padding:10px 20px; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">일시 정지</button>
-            <button id="resetBtn" style="background:#6c757d; color:white; padding:10px 20px; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">초기화</button>
+        <div class="controls-panel">
+            <div class="sliders-grid">
+                <div class="slider-group">
+                    <span class="slider-label">자석 속력</span>
+                    <input type="range" id="speedRange" min="2" max="20" value="10">
+                    <span id="speed-val" class="slider-num">10</span>
+                </div>
+                <div class="slider-group">
+                    <span class="slider-label" style="color:#b87333;">코일의 단위길이당<br>감은 수</span>
+                    <input type="range" id="turnRange" min="1" max="10" value="5">
+                    <span id="turn-val" class="slider-num">5</span>
+                </div>
+                <div class="slider-group">
+                    <span class="slider-label" style="color:#e74c3c;">자석의 세기</span>
+                    <input type="range" id="strengthRange" min="1" max="10" value="10">
+                    <span id="strength-val" class="slider-num">10</span>
+                </div>
+                <div class="slider-group">
+                    <span class="slider-label" style="color:#28a745;">코일의 단면적</span>
+                    <input type="range" id="areaRange" min="1" max="10" value="5">
+                    <span id="area-val" class="slider-num">5</span>
+                </div>
+            </div>
+            
+            <div class="buttons-group">
+                <button id="toggleDirBtn" style="background:#17a2b8; color:white;">방향 표시: ON</button>
+                <button id="startBtn" style="background:#28a745; color:white;">운동 시작</button>
+                <button id="pauseBtn" style="background:#dc3545; color:white;">일시 정지</button>
+                <button id="resetBtn" style="background:#6c757d; color:white;">초기화</button>
+            </div>
         </div>
     </div>
 
@@ -138,13 +232,14 @@
         const magnet = document.getElementById('magnet');
         const bulb = document.getElementById('bulb');
         const glassBarrel = document.getElementById('glass-barrel');
-        const coilBack = document.getElementById('coil-back-container');
-        const coilFront = document.getElementById('coil-front-container');
+        const coilBack = document.getElementById('coil-back');
+        const coilFront = document.getElementById('coil-front');
+        
         const speedRange = document.getElementById('speedRange');
         const strengthRange = document.getElementById('strengthRange');
         const turnRange = document.getElementById('turnRange');
         const areaRange = document.getElementById('areaRange');
-        
+
         const gCanvas = document.getElementById('graphCanvas');
         const gCtx = gCanvas.getContext('2d');
 
@@ -152,45 +247,64 @@
         let isRunning = false;
         let animFrame;
         let currentData = [];
-        let maxPeak = 0;
+        let realMax = 0, realMin = 0;
+
+        let showDirection = true;
+        const arrows = document.querySelectorAll('.flow-arrow');
+        const toggleDirBtn = document.getElementById('toggleDirBtn');
+
+        toggleDirBtn.onclick = () => {
+            showDirection = !showDirection;
+            toggleDirBtn.innerText = showDirection ? "방향 표시: ON" : "방향 표시: OFF";
+            toggleDirBtn.style.background = showDirection ? "#17a2b8" : "#6c757d";
+            if (!showDirection) {
+                arrows.forEach(arr => arr.style.display = 'none');
+            }
+        };
 
         function updateSimulation() {
-            const turns = parseInt(turnRange.value);
-            const area = parseInt(areaRange.value);
-            const strength = parseInt(strengthRange.value);
-            
-            // 코일/원기둥 높이
-            const coilH = 60 + (area * 10);
+            document.getElementById('speed-val').innerText = speedRange.value;
+            document.getElementById('strength-val').innerText = strengthRange.value;
+            document.getElementById('turn-val').innerText = turnRange.value;
+            document.getElementById('area-val').innerText = areaRange.value;
+
+            const a = parseInt(areaRange.value);
+            const b = parseInt(strengthRange.value);
+            const n = parseInt(turnRange.value);
+
+            const coilH = 65 + (a * 9);
             glassBarrel.style.height = coilH + 'px';
             
-            // 자석 크기 (원기둥 내부를 통과할 수 있게 제한)
-            const magH = 25 + (strength * 3.5);
-            const magW = 60 + (strength * 8);
+            const magH = 50; 
+            const magW = 60 + (b * 8);
             magnet.style.width = magW + 'px';
             magnet.style.height = magH + 'px';
-            magnet.style.fontSize = Math.max(0.6, magH/55) + 'em';
 
-            // 코일 루프 생성
             coilBack.innerHTML = '';
             coilFront.innerHTML = '';
-            for(let i=0; i<turns; i++) {
-                const b = document.createElement('div');
-                b.className = 'copper-loop back-half';
-                b.style.height = coilH + 'px';
-                coilBack.appendChild(b);
+            for(let i=0; i<n; i++) {
+                const bk = document.createElement('div');
+                bk.className = 'copper-loop back-half'; bk.style.height = coilH + 'px';
+                coilBack.appendChild(bk);
 
-                const f = document.createElement('div');
-                f.className = 'copper-loop front-half';
-                f.style.height = coilH + 'px';
-                coilFront.appendChild(f);
+                const fr = document.createElement('div');
+                fr.className = 'copper-loop front-half'; fr.style.height = coilH + 'px';
+                coilFront.appendChild(fr);
             }
         }
 
         function drawGraph() {
             gCtx.clearRect(0,0,250,350);
+            
             gCtx.strokeStyle = '#555'; gCtx.lineWidth = 2;
-            gCtx.beginPath(); gCtx.moveTo(30,25); gCtx.lineTo(30,325); gCtx.stroke();
-            gCtx.beginPath(); gCtx.moveTo(30,175); gCtx.lineTo(240,175); gCtx.stroke();
+            gCtx.beginPath(); gCtx.moveTo(30,25); gCtx.lineTo(30,325); gCtx.stroke(); 
+            gCtx.beginPath(); gCtx.moveTo(30,175); gCtx.lineTo(240,175); gCtx.stroke(); 
+
+            gCtx.fillStyle = '#333';
+            gCtx.font = 'bold 11px sans-serif';
+            gCtx.fillText('유도전류 (I)', 5, 20);
+            gCtx.fillText('시간 (t)', 205, 195);
+
             if(currentData.length > 0) {
                 gCtx.beginPath(); gCtx.strokeStyle = '#007bff';
                 for(let i=0; i<currentData.length; i++) {
@@ -209,23 +323,56 @@
             const a = parseInt(areaRange.value);
 
             posX += v;
-            if(posX > 600) { posX = -200; maxPeak = 0; currentData = []; }
+            if(posX > 600) { 
+                posX = -200; realMax = 0; realMin = 0; currentData = []; 
+            }
             magnet.style.left = posX + 'px';
 
-            const mw = parseFloat(magnet.style.width);
-            const x = (posX + mw/2 - 300);
+            const mw = 60 + (b * 8);
+            const x_dist = (posX + mw/2 - 300); 
             const d = mw * 0.35;
-            const cur = (v * n * b * a * 0.0075) * (Math.exp(-Math.pow(x+d,2)/850) - Math.exp(-Math.pow(x-d,2)/850));
+            
+            const cur = (v * n * b * a * 0.0075) * (Math.exp(-Math.pow(x_dist + d,2)/850) - Math.exp(-Math.pow(x_dist - d,2)/850));
 
-            if(Math.abs(cur) > maxPeak) maxPeak = Math.abs(cur);
+            if (cur > realMax) realMax = cur;
+            if (cur < realMin) realMin = cur;
+
             currentData.push(cur);
             if(currentData.length > 210) currentData.shift();
 
             document.getElementById('current-text').innerText = Math.abs(cur).toFixed(2);
-            document.getElementById('max-val').innerText = "+" + maxPeak.toFixed(2);
-            document.getElementById('min-val').innerText = "-" + maxPeak.toFixed(2);
-            document.getElementById('bright-text').innerText = Math.floor(Math.min(Math.abs(cur)*8, 100));
-            bulb.style.backgroundColor = Math.abs(cur) > 0.05 ? `rgba(255, 255, 0, ${0.3 + (Math.abs(cur)/maxPeak)*0.7})` : "#444";
+            document.getElementById('max-val').innerText = "+" + realMax.toFixed(2);
+            document.getElementById('min-val').innerText = realMin.toFixed(2);
+            
+            const intensity = Math.abs(cur);
+            const brightPercent = Math.floor(Math.min(intensity * 8, 100));
+            document.getElementById('bright-text').innerText = brightPercent;
+            
+            if (intensity > 0.05) {
+                const alpha = Math.min(0.3 + (intensity / (realMax || 1)) * 0.7, 1);
+                bulb.style.backgroundColor = `rgba(255, 255, 0, ${alpha})`;
+                bulb.style.boxShadow = `0 0 ${intensity * 4}px rgba(255, 255, 0, ${alpha})`;
+            } else {
+                bulb.style.backgroundColor = "#444";
+                bulb.style.boxShadow = "none";
+            }
+
+            if (showDirection && intensity > 0.05) {
+                arrows.forEach(arr => arr.style.display = 'block');
+                if (cur > 0) {
+                    document.getElementById('arr-top-left').innerText = "→";
+                    document.getElementById('arr-top-right').innerText = "→";
+                    document.getElementById('arr-mid-left').innerText = "↑";
+                    document.getElementById('arr-mid-right').innerText = "↓";
+                } else {
+                    document.getElementById('arr-top-left').innerText = "←";
+                    document.getElementById('arr-top-right').innerText = "←";
+                    document.getElementById('arr-mid-left').innerText = "↓";
+                    document.getElementById('arr-mid-right').innerText = "↑";
+                }
+            } else {
+                arrows.forEach(arr => arr.style.display = 'none');
+            }
             
             drawGraph();
             animFrame = requestAnimationFrame(animate);
@@ -233,9 +380,20 @@
 
         document.getElementById('startBtn').onclick = () => { if(!isRunning) { isRunning = true; animate(); } };
         document.getElementById('pauseBtn').onclick = () => { isRunning = false; cancelAnimationFrame(animFrame); };
-        document.getElementById('resetBtn').onclick = () => { isRunning = false; cancelAnimationFrame(animFrame); posX = -150; magnet.style.left = posX + 'px'; currentData = []; maxPeak = 0; drawGraph(); };
+        document.getElementById('resetBtn').onclick = () => { 
+            isRunning = false; cancelAnimationFrame(animFrame); 
+            posX = -150; realMax = 0; realMin = 0; magnet.style.left = posX + 'px'; 
+            currentData = []; drawGraph(); updateSimulation();
+            document.getElementById('max-val').innerText = "+0.00";
+            document.getElementById('min-val').innerText = "-0.00";
+            document.getElementById('current-text').innerText = "0.00";
+            document.getElementById('bright-text').innerText = "0";
+            bulb.style.backgroundColor = "#444";
+            bulb.style.boxShadow = "none";
+            arrows.forEach(arr => arr.style.display = 'none');
+        };
         
-        turnRange.oninput = areaRange.oninput = strengthRange.oninput = updateSimulation;
+        speedRange.oninput = strengthRange.oninput = turnRange.oninput = areaRange.oninput = updateSimulation;
         updateSimulation();
         drawGraph();
     </script>
